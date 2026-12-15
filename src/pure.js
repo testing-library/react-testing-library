@@ -111,6 +111,7 @@ function createConcurrentRoot(
   },
 ) {
   let root
+  let disposed = false
   if (hydrate) {
     act(() => {
       root = ReactDOMClient.hydrateRoot(
@@ -130,6 +131,9 @@ function createConcurrentRoot(
   }
 
   return {
+    get disposed() {
+      return disposed
+    },
     hydrate() {
       /* istanbul ignore if */
       if (!hydrate) {
@@ -143,6 +147,7 @@ function createConcurrentRoot(
       root.render(element)
     },
     unmount() {
+      disposed = true
       root.unmount()
     },
   }
@@ -150,6 +155,7 @@ function createConcurrentRoot(
 
 function createLegacyRoot(container) {
   return {
+    disposed: false,
     hydrate(element) {
       ReactDOM.hydrate(element, container)
     },
@@ -274,9 +280,11 @@ function render(
     container = baseElement.appendChild(document.createElement('div'))
   }
 
-  let root
-  // eslint-disable-next-line no-negated-condition -- we want to map the evolution of this over time. The root is created first. Only later is it reused so we don't want to read the case that happens later first.
-  if (!mountedContainers.has(container)) {
+  const rootEntry = mountedContainers.has(container)
+    ? mountedRootEntries.find(entry => entry.container === container)
+    : undefined
+  let root = rootEntry?.root
+  if (!root || root.disposed) {
     const createRootImpl = legacyRoot ? createLegacyRoot : createConcurrentRoot
     root = createRootImpl(container, {
       hydrate,
@@ -287,20 +295,12 @@ function render(
       reactStrictMode,
     })
 
-    mountedRootEntries.push({container, root})
-    // we'll add it to the mounted containers regardless of whether it's actually
-    // added to document.body so the cleanup method works regardless of whether
-    // they're passing us a custom container or not.
-    mountedContainers.add(container)
-  } else {
-    mountedRootEntries.forEach(rootEntry => {
-      // Else is unreachable since `mountedContainers` has the `container`.
-      // Only reachable if one would accidentally add the container to `mountedContainers` but not the root to `mountedRootEntries`
-      /* istanbul ignore else */
-      if (rootEntry.container === container) {
-        root = rootEntry.root
-      }
-    })
+    if (rootEntry) {
+      rootEntry.root = root
+    } else {
+      mountedRootEntries.push({container, root})
+      mountedContainers.add(container)
+    }
   }
 
   return renderRoot(ui, {
