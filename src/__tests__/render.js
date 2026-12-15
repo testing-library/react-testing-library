@@ -1,7 +1,7 @@
 import * as React from 'react'
 import ReactDOM from 'react-dom'
 import ReactDOMServer from 'react-dom/server'
-import {fireEvent, render, screen, configure} from '../'
+import {fireEvent, render, screen, configure, cleanup} from '../'
 
 const isReact18 = React.version.startsWith('18.')
 const isReact19 = React.version.startsWith('19.')
@@ -174,6 +174,58 @@ describe('render API', () => {
     unmount()
 
     expect(container).toBeEmptyDOMElement()
+  })
+
+  test('renders a new tree in the same container after unmount', () => {
+    const {container, unmount} = render(<strong>First</strong>)
+    unmount()
+    expect(container).toBeEmptyDOMElement()
+
+    const {rerender} = render(<em>Second</em>, {container})
+    unmount()
+    expect(container).toHaveTextContent('Second')
+
+    rerender(<em>Updated</em>)
+    expect(container).toHaveTextContent('Updated')
+
+    cleanup()
+    expect(container).toBeEmptyDOMElement()
+    expect(container).not.toBeInTheDocument()
+  })
+
+  test('renders a new tree after unmounting a hydrated root', () => {
+    const container = document.createElement('div')
+    const initialTree = <strong>Server content</strong>
+    container.innerHTML = ReactDOMServer.renderToString(initialTree)
+
+    const {unmount} = render(initialTree, {container, hydrate: true})
+    unmount()
+    render(<em>Client content</em>, {container})
+
+    expect(container).toHaveTextContent('Client content')
+  })
+
+  testGateReact18('renders a new tree after unmount throws', () => {
+    function ThrowOnUnmount() {
+      React.useEffect(() => {
+        return () => {
+          throw new Error('Cleanup failed')
+        }
+      }, [])
+      return null
+    }
+
+    const {container, unmount} = render(<ThrowOnUnmount />)
+    expect(() => {
+      expect(unmount).toThrow('Cleanup failed')
+    }).toErrorDev('Error: Uncaught [Error: Cleanup failed]')
+
+    expect(() => {
+      render(<span>New tree</span>, {container})
+    }).toErrorDev('has already been passed to createRoot()', {
+      withoutStack: true,
+    })
+    expect(container).toHaveTextContent('New tree')
   })
 
   test('hydrate will make the UI interactive', () => {

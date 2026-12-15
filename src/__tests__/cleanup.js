@@ -27,6 +27,16 @@ test('cleanup does not error when an element is not a child', () => {
   cleanup()
 })
 
+test('cleanup removes a container after an explicit unmount', () => {
+  const {container, unmount} = render(<div />)
+
+  unmount()
+  expect(container).toBeInTheDocument()
+
+  cleanup()
+  expect(container).not.toBeInTheDocument()
+})
+
 test('cleanup runs effect cleanup functions', () => {
   const spy = jest.fn()
 
