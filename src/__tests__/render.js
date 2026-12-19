@@ -90,6 +90,22 @@ describe('render API', () => {
     expect(asFragment()).toMatchSnapshot()
   })
 
+  test('asFragment preserves a table body rendered into a table', () => {
+    const table = document.body.appendChild(document.createElement('table'))
+    const {asFragment} = render(
+      <tbody>
+        <tr>
+          <td>Ada</td>
+        </tr>
+      </tbody>,
+      {container: table},
+    )
+
+    expect(asFragment().querySelector('tbody > tr > td')).toHaveTextContent(
+      'Ada',
+    )
+  })
+
   test('renders options.wrapper around node', () => {
     const WrapperComponent = ({children}) => (
       <div data-testid="wrapper">{children}</div>
