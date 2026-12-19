@@ -222,9 +222,9 @@ function renderRoot(
     asFragment: () => {
       /* istanbul ignore else (old jsdom limitation) */
       if (typeof document.createRange === 'function') {
-        return document
-          .createRange()
-          .createContextualFragment(container.innerHTML)
+        const range = document.createRange()
+        range.selectNodeContents(container)
+        return range.createContextualFragment(container.innerHTML)
       } else {
         const template = document.createElement('template')
         template.innerHTML = container.innerHTML
