@@ -28,6 +28,8 @@ function jestFakeTimersAreEnabled() {
 }
 
 let inEventWrapper = false
+let pendingAsyncWrappers = 0
+let previousActEnvironment
 
 configureDTL({
   unstable_advanceTimersWrapper: cb => {
@@ -37,8 +39,13 @@ configureDTL({
   // But that's not necessarily how `asyncWrapper` is used since it's a public method.
   // Let's just hope nobody else is using it.
   asyncWrapper: async cb => {
-    const previousActEnvironment = getIsReactActEnvironment()
-    setReactActEnvironment(false)
+    // Overlapping queries can settle in any order. Only the first one sees
+    // the original act environment, and only the last should restore it.
+    if (pendingAsyncWrappers === 0) {
+      previousActEnvironment = getIsReactActEnvironment()
+      setReactActEnvironment(false)
+    }
+    pendingAsyncWrappers += 1
     try {
       const result = await cb()
       // Drain microtask queue.
@@ -56,7 +63,10 @@ configureDTL({
 
       return result
     } finally {
-      setReactActEnvironment(previousActEnvironment)
+      pendingAsyncWrappers -= 1
+      if (pendingAsyncWrappers === 0) {
+        setReactActEnvironment(previousActEnvironment)
+      }
     }
   },
   eventWrapper: cb => {
