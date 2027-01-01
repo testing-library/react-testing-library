@@ -17,6 +17,20 @@ test('findByTestId returns the element', async () => {
   expect(await screen.findByTestId('foo')).toBe(ref.current)
 })
 
+test('restores the act environment only after all overlapping queries settle', async () => {
+  const {rerender} = render(<div>first</div>)
+  const first = screen.findByText('first')
+  const second = screen.findByText('second')
+
+  await first
+  const whileWaiting = global.IS_REACT_ACT_ENVIRONMENT
+  rerender(<div>second</div>)
+  await second
+
+  expect(whileWaiting).toBe(false)
+  expect(global.IS_REACT_ACT_ENVIRONMENT).toBe(true)
+})
+
 test('fireEvent triggers useEffect calls', () => {
   const effectCb = jest.fn()
   function Counter() {
